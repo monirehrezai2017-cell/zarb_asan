@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <!-- Eitaa Web App SDK -->
+    <script src="https://developer.eitaa.com/eitaa-web-app.js"></script>
+    <title>🎮 ضرب آسان</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --turquoise-main: #2dd4bf;
+            --turquoise-dark: #0f766e;
+        }
+
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            background: radial-gradient(circle at center, #134e4a, #042f2e);
+            color: white;
+            overflow: hidden;
+            touch-action: manipulation;
+            margin: 0;
+            height: 100vh;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(15px);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 2rem;
+        }
+
+        .btn-3d {
+            background: linear-gradient(to bottom, var(--turquoise-main), var(--turquoise-dark));
+            border-radius: 1.5rem;
+            box-shadow: 0 6px 0 #134e4a, 0 10px 15px rgba(0,0,0,0.3);
+            transition: all 0.1s;
+            transform: translateY(-2px);
+            cursor: pointer;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-3d:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #134e4a, 0 4px 8px rgba(0,0,0,0.3);
+        }
+
+        .screen {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            width: 100%;
+            height: 100%;
+        }
+
+        .screen.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .bubble {
+            width: 90px;
+            height: 90px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            font-weight: bold;
+            box-shadow: inset -5px -5px 15px rgba(0,0,0,0.2), 0 8px 15px rgba(0,0,0,0.3);
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            cursor: pointer;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+        .floating { animation: float 4s ease-in-out infinite; }
+
+        .sparkle {
+            position: absolute;
+            pointer-events: none;
+            animation: sparkle-fade 0.8s ease-out forwards;
+        }
+        @keyframes sparkle-fade {
+            0% { transform: scale(0) rotate(0); opacity: 1; }
+            100% { transform: scale(1.5) rotate(180deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center">
+
+    <!-- Audio Elements -->
+    <audio id="snd-bg" loop>
+        <source src="https://assets.mixkit.co/music/preview/mixkit-funny-dog-march-624.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="snd-click" src="https://assets.mixkit.co/sfx/preview/mixkit-positive-interface-click-1112.mp3"></audio>
+    <audio id="snd-correct" src="https://assets.mixkit.co/sfx/preview/mixkit-magic-marimba-2820.mp3"></audio>
+    <audio id="snd-wrong" src="https://assets.mixkit.co/sfx/preview/mixkit-wrong-answer-fail-notification-946.mp3"></audio>
+    <audio id="snd-win" src="https://assets.mixkit.co/sfx/preview/mixkit-winning-chimes-2015.mp3"></audio>
+
+    <div id="gameContainer" class="relative w-full max-w-lg h-full max-h-[900px] flex flex-col overflow-hidden">
+        
+        <!-- 🏠 Home Screen -->
+        <div id="homeScreen" class="screen active flex-col items-center justify-center gap-10">
+            <div class="text-center floating">
+                <h1 class="text-6xl font-bold mb-3 drop-shadow-lg">🎮 ضرب آسان</h1>
+                <p class="text-xl text-teal-200 opacity-90 font-bold">✏️ طراح: م. رضایی</p>
+            </div>
+            
+            <div class="text-[120px] filter drop-shadow-2xl">🐢</div>
+
+            <div class="w-full px-12 flex flex-col gap-4">
+                <button onclick="startGame()" class="btn-3d py-6 text-3xl font-bold text-white">شروع بازی</button>
+            </div>
+        </div>
+
+        <!-- 🔢 Level Selection -->
+        <div id="levelSelect" class="screen flex-col items-center p-6 justify-center">
+            <h2 class="text-3xl font-bold mb-8">انتخاب جدول</h2>
+            <div id="gridContainer" class="grid grid-cols-3 gap-5 w-full"></div>
+        </div>
+
+        <!-- 🎮 Gameplay Screen -->
+        <div id="gamePlay" class="screen flex-col items-center p-6">
+            <div class="w-full flex justify-between items-center mb-4">
+                <div id="scoreVal" class="text-2xl font-bold text-yellow-400">امتیاز: ۰</div>
+                <div class="text-xl font-bold">جدول <span id="currentTableTitle">۰</span></div>
+            </div>
+
+            <div class="glass-card flex-grow w-full flex flex-col items-center justify-center p-8 relative overflow-hidden">
+                <div id="emoji" class="text-7xl mb-8 transition-transform duration-300">🧐</div>
+                
+                <div class="flex items-center gap-6 text-7xl font-bold mb-14">
+                    <span id="numA">۰</span>
+                    <span class="text-teal-400 text-4xl">×</span>
+                    <span id="numB">۰</span>
+                </div>
+
+                <div id="optionsArea" class="grid grid-cols-2 gap-6 w-full"></div>
+            </div>
+        </div>
+
+        <!-- 🏆 Victory Screen -->
+        <div id="victoryScreen" class="screen flex-col items-center justify-center p-8 text-center">
+            <div class="text-9xl mb-6 floating">⭐</div>
+            <h2 class="text-5xl font-bold text-yellow-400 mb-4">هوراااا!</h2>
+            <p class="text-2xl mb-10">تو عالی هستی!</p>
+            <button onclick="nav('levelSelect')" class="btn-3d w-full py-5 text-2xl font-bold">انتخاب جدول دیگر</button>
+        </div>
+
+    </div>
+
+    <script>
+        const toFa = (n) => n.toString().replace(/\d/g, x => ['۰','۱','۲','۳','۴','۵','۶','۷','۸','۹'][x]);
+        
+        const snd = {
+            bg: document.getElementById('snd-bg'),
+            click: document.getElementById('snd-click'),
+            correct: document.getElementById('snd-correct'),
+            wrong: document.getElementById('snd-wrong'),
+            win: document.getElementById('snd-win')
+        };
+
+        let state = {
+            table: 1,
+            score: 0,
+            correct: 0,
+            currentScreen: 'homeScreen',
+            musicStarted: false
+        };
+
+        const tg = window.Eitaa ? window.Eitaa.WebApp : null;
+
+        function play(key) {
+            snd[key].currentTime = 0;
+            snd[key].play().catch(() => {});
+        }
+
+        function startGame() {
+            if(!state.musicStarted) {
+                snd.bg.volume = 0.4;
+                snd.bg.play().catch(() => {});
+                state.musicStarted = true;
+            }
+            play('click');
+            nav('levelSelect');
+        }
+
+        function updateEitaaUI() {
+            if (!tg) return;
+            if (state.currentScreen === 'homeScreen') {
+                tg.BackButton.hide();
+            } else {
+                tg.BackButton.show();
+            }
+        }
+
+        if (tg) {
+            tg.ready();
+            tg.setHeaderColor('#0f766e');
+            tg.BackButton.onClick(() => handleGlobalBack());
+        }
+
+        function handleGlobalBack() {
+            play('click');
+            if (state.currentScreen === 'levelSelect') {
+                nav('homeScreen');
+            } else if (state.currentScreen === 'gamePlay' || state.currentScreen === 'victoryScreen') {
+                nav('levelSelect');
+            }
+        }
+
+        function nav(screenId) {
+            state.currentScreen = screenId;
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            if(screenId === 'levelSelect') buildGrid();
+            updateEitaaUI();
+        }
+
+        function buildGrid() {
+            const grid = document.getElementById('gridContainer');
+            grid.innerHTML = '';
+            for(let i=1; i<=10; i++) {
+                const b = document.createElement('button');
+                b.className = 'btn-3d aspect-square text-3xl font-bold text-white';
+                b.innerText = toFa(i);
+                b.onclick = () => { play('click'); initGame(i); };
+                grid.appendChild(b);
+            }
+        }
+
+        function initGame(n) {
+            state.table = n;
+            state.score = 0;
+            state.correct = 0;
+            document.getElementById('currentTableTitle').innerText = toFa(n);
+            updateScoreUI();
+            next();
+            nav('gamePlay');
+        }
+
+        function updateScoreUI() {
+            document.getElementById('scoreVal').innerText = 'امتیاز: ' + toFa(state.score);
+        }
+
+        function next() {
+            if(state.correct >= 10) {
+                play('win');
+                setTimeout(() => nav('victoryScreen'), 500);
+                return;
+            }
+            const nA = state.table;
+            const nB = Math.floor(Math.random() * 10) + 1;
+            const ans = nA * nB;
+            document.getElementById('numA').innerText = toFa(nA);
+            document.getElementById('numB').innerText = toFa(nB);
+            document.getElementById('emoji').innerText = '🧐';
+            document.getElementById('emoji').style.transform = 'scale(1)';
+            
+            let opts = [ans];
+            while(opts.length < 4) {
+                let fake = ans + (Math.floor(Math.random() * 10) - 5);
+                if(fake > 0 && fake !== ans && !opts.includes(fake)) opts.push(fake);
+            }
+            opts.sort(() => Math.random() - 0.5);
+            
+            const area = document.getElementById('optionsArea');
+            area.innerHTML = '';
+            const colors = ['bg-blue-500', 'bg-pink-500', 'bg-purple-600', 'bg-orange-500'];
+            opts.forEach((o, i) => {
+                const b = document.createElement('button');
+                b.className = `bubble ${colors[i]} text-white`;
+                b.innerText = toFa(o);
+                b.onclick = () => check(o, ans, b);
+                area.appendChild(b);
+            });
+        }
+
+        function check(val, ans, el) {
+            if(val === ans) {
+                play('correct');
+                state.score += 10;
+                state.correct++;
+                el.classList.add('scale-110', 'border-yellow-300');
+                document.getElementById('emoji').innerText = '🤩';
+                document.getElementById('emoji').style.transform = 'scale(1.3)';
+                updateScoreUI();
+                setTimeout(next, 800);
+            } else {
+                play('wrong');
+                el.style.opacity = '0.4';
+                el.style.pointerEvents = 'none';
+                document.getElementById('emoji').innerText = '😮';
+                document.getElementById('emoji').style.transform = 'shake';
+            }
+        }
+
+        window.onload = updateEitaaUI;
+    </script>
+</body>
+</html>
+
